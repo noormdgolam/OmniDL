@@ -31,6 +31,40 @@ def format_seconds(seconds):
     return f"{m:02d}:{s:02d}"
 
 
+FFMPEG_DOWNLOAD_URL = "https://ffmpeg.org/download.html"
+
+
+def ffmpeg_available() -> bool:
+    """True when an ffmpeg binary is on PATH."""
+    return shutil.which("ffmpeg") is not None
+
+
+def quality_needs_ffmpeg(quality: str) -> bool:
+    """True when a download at this quality goes through FFmpeg: MP3/FLAC extraction, and merging
+    separate video+audio streams (every video quality except 'direct', which takes one file as-is)."""
+    if quality in ("mp3", "flac"):
+        return True
+    if quality == "direct":
+        return False
+    return True
+
+
+def ffmpeg_missing_message(feature: str) -> str:
+    return (
+        f"FFmpeg is required for {feature}, but it isn't installed or isn't on your PATH. "
+        f"Download it from {FFMPEG_DOWNLOAD_URL} and restart OmniDL."
+    )
+
+
+class FFmpegMissingError(RuntimeError):
+    """A download that cannot run because FFmpeg is missing. Carries the friendly message (with the
+    download link) that the UI shows, instead of yt-dlp's raw error."""
+
+    def __init__(self, feature: str):
+        super().__init__(ffmpeg_missing_message(feature))
+        self.feature = feature
+
+
 class MediaInspector(QThread):
     """Inspects a URL in the background to fetch title, formats, duration, thumbnail."""
     info_ready = pyqtSignal(dict)
@@ -313,6 +347,18 @@ class DownloadWorker(QThread):
         return ydl_opts
 
     def run(self):
+        # Fail fast with a clear message when the job needs FFmpeg and it isn't there: without this,
+        # yt-dlp starts the download, fails at the merge/convert step with a raw error, and the retry
+        # loop burns three more attempts on a download that can never succeed.
+        if quality_needs_ffmpeg(self.quality) and not ffmpeg_available():
+            feature = {"mp3": "MP3 conversion", "flac": "FLAC conversion"}.get(
+                self.quality, "merging video and audio"
+            )
+            err = FFmpegMissingError(feature)
+            self.status_changed.emit(self.task_id, "Failed")
+            self.download_failed.emit(self.task_id, str(err))
+            return
+
         max_retries = get_config("auto_retry_count", 3)
         retry_delay = get_config("auto_retry_delay", 5)
 

@@ -233,5 +233,108 @@ class TestOmniDownloader(unittest.TestCase):
         finally:
             bridge.stop()
 
+class TestFFmpegMissing(unittest.TestCase):
+    """Issue #2: MP3/FLAC and 1080p+ merges need FFmpeg — say so clearly instead of failing raw."""
+
+    def test_08_quality_needs_ffmpeg(self):
+        from core.downloader import quality_needs_ffmpeg
+
+        for q in ("mp3", "flac", "1080p", "720p", "480p", "best"):
+            self.assertTrue(quality_needs_ffmpeg(q), q)
+        self.assertFalse(quality_needs_ffmpeg("direct"))
+
+    def test_09_ffmpeg_missing_message_names_feature_and_link(self):
+        from core.downloader import FFMPEG_DOWNLOAD_URL, FFmpegMissingError
+
+        err = FFmpegMissingError("MP3 conversion")
+        self.assertIn("MP3 conversion", str(err))
+        self.assertIn("isn't installed", str(err))
+        self.assertIn(FFMPEG_DOWNLOAD_URL, str(err))
+
+    def test_10_worker_fails_fast_without_ffmpeg(self):
+        """An MP3 job with no ffmpeg fails at once with the friendly message — yt-dlp is never
+        called and no retry is burned. A 'direct' job is not gated: it reaches yt-dlp."""
+        import tempfile
+        from unittest import mock
+
+        from PyQt6.QtWidgets import QApplication
+        from core.downloader import DownloadWorker
+
+        app = QApplication.instance() or QApplication(sys.argv)
+        tmp = tempfile.mkdtemp()
+
+        with mock.patch("core.downloader.shutil.which", return_value=None):
+            worker = DownloadWorker(task_id="t-ffmpeg", url="https://example.com/v",
+                                    quality="mp3", destination=tmp)
+            failed, statuses = [], []
+            worker.download_failed.connect(lambda tid, err: failed.append((tid, err)))
+            worker.status_changed.connect(lambda tid, s: statuses.append(s))
+            with mock.patch("core.downloader.yt_dlp.YoutubeDL") as mock_ydl:
+                worker.run()
+            self.assertEqual(len(failed), 1)
+            self.assertEqual(failed[0][0], "t-ffmpeg")
+            self.assertIn("FFmpeg is required for MP3 conversion", failed[0][1])
+            self.assertIn("ffmpeg.org/download.html", failed[0][1])
+            self.assertIn("Failed", statuses)
+            mock_ydl.assert_not_called()
+
+            # 'direct' takes one file as-is, so it is not gated by the ffmpeg check
+            def _cfg(key, default=None):
+                return 0 if key in ("auto_retry_count", "auto_retry_delay") else default
+
+            with mock.patch("core.downloader.get_config", side_effect=_cfg):
+                with mock.patch("core.downloader.yt_dlp.YoutubeDL",
+                                side_effect=RuntimeError("yt-dlp reached")):
+                    direct = DownloadWorker(task_id="t-direct", url="https://example.com/v",
+                                            quality="direct", destination=tmp)
+                    direct_failed = []
+                    direct.download_failed.connect(lambda tid, err: direct_failed.append(err))
+                    direct.run()
+            self.assertEqual(direct_failed, ["yt-dlp reached"])
+
+    def test_11_dialog_shows_download_link(self):
+        """The dialog names the missing tool and links the download; other errors don't trigger it."""
+        from unittest import mock
+
+        from core.downloader import FFMPEG_DOWNLOAD_URL, ffmpeg_missing_message
+        from ui.dialogs import is_ffmpeg_missing_message, show_ffmpeg_missing_dialog
+
+        msg = ffmpeg_missing_message("merging video and audio")
+        self.assertTrue(is_ffmpeg_missing_message(msg))
+        self.assertFalse(is_ffmpeg_missing_message("ERROR: ffprobe and ffmpeg not found"))
+        calls = []
+        with mock.patch("ui.dialogs.QMessageBox.information",
+                        side_effect=lambda *a, **k: calls.append(a)):
+            show_ffmpeg_missing_dialog(None, msg)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], "FFmpeg is missing")
+        self.assertIn("merging video and audio", calls[0][2])
+        self.assertIn(FFMPEG_DOWNLOAD_URL, calls[0][2])
+
+    def test_12_main_window_shows_dialog_on_ffmpeg_failure(self):
+        """A failed task carrying the ffmpeg message pops the dialog; a plain failure doesn't."""
+        from unittest import mock
+
+        from PyQt6.QtWidgets import QApplication
+        from core.downloader import ffmpeg_missing_message
+        from ui.main_window import MainWindow
+
+        app = QApplication.instance() or QApplication(sys.argv)
+        win = MainWindow()
+        try:
+            shown = []
+            with mock.patch("ui.main_window.show_ffmpeg_missing_dialog",
+                            side_effect=lambda *a, **k: shown.append(a)), \
+                 mock.patch.object(win, "_save_state"), \
+                 mock.patch.object(win, "_start_queued_tasks"):
+                win._on_worker_failed("t1", ffmpeg_missing_message("MP3 conversion"))
+                self.assertEqual(len(shown), 1)
+                self.assertIn("MP3 conversion", shown[0][1])
+                win._on_worker_failed("t1", "ERROR: unable to download")
+                self.assertEqual(len(shown), 1)
+        finally:
+            win.close()
+
+
 if __name__ == "__main__":
     unittest.main()

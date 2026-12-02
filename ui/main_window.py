@@ -14,7 +14,7 @@ from core.downloader import DownloadWorker
 from core.clipboard_sniffer import ClipboardSniffer
 from core.bridge_server import BridgeServer
 from core.scheduler import DownloadScheduler
-from ui.dialogs import AddDownloadDialog
+from ui.dialogs import AddDownloadDialog, is_ffmpeg_missing_message, show_ffmpeg_missing_dialog
 from ui.task_widget import TaskWidget
 from ui.settings_dialog import SettingsDialog
 from ui.styles import MODERN_DARK_THEME
@@ -392,6 +392,10 @@ class MainWindow(QMainWindow):
         self._save_state()
         self._start_queued_tasks()
         self.status_bar.showMessage(f"❌ Error downloading {task_id}: {err}", 6000)
+        if is_ffmpeg_missing_message(err):
+            # A missing FFmpeg is fixable by the user, so say so up front instead of leaving the raw
+            # error in the status bar.
+            show_ffmpeg_missing_dialog(self, err)
 
     def _start_queued_tasks(self):
         """Auto-start queued tasks when a slot frees up (Persepolis-style queue management)."""
