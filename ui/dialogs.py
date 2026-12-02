@@ -335,3 +335,20 @@ class AddDownloadDialog(QDialog):
             "auto_start": auto_start
         })
         self.accept()
+
+
+def is_ffmpeg_missing_message(text: str) -> bool:
+    """True when an error string is the friendly FFmpeg-missing message (not yt-dlp's raw error)."""
+    return text.startswith("FFmpeg is required for")
+
+
+def show_ffmpeg_missing_dialog(parent, message: str) -> None:
+    """Tell the user FFmpeg is missing, with a link to download it. The URL is part of the message
+    itself, so it stays correct even if the dialog is shown from anywhere."""
+    from core.downloader import FFMPEG_DOWNLOAD_URL
+
+    QMessageBox.information(
+        parent,
+        "FFmpeg is missing",
+        f"{message}<br><br><a href=\"{FFMPEG_DOWNLOAD_URL}\">Download FFmpeg</a>",
+    )
