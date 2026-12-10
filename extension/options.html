@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>OmniDL options</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0d1117; color: #e6edf3; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
+    h1 { font-size: 22px; margin: 0 0 4px; color: #58a6ff; }
+    h2 { font-size: 16px; margin: 0 0 2px; }
+    .lead { color: #8b949e; margin: 0 0 22px; }
+    section { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; }
+    .row { display: grid; grid-template-columns: 230px 1fr; gap: 6px 18px; align-items: start; padding: 12px 0; border-top: 1px solid #21262d; }
+    .row:first-of-type { border-top: 0; }
+    .row > label:first-child { font-weight: 600; padding-top: 4px; }
+    .help { grid-column: 2; color: #8b949e; font-size: 12.5px; margin-top: -2px; }
+    .choices { display: flex; flex-direction: column; gap: 6px; }
+    .choices label { display: flex; gap: 8px; align-items: baseline; }
+    .choices small { color: #8b949e; }
+    input[type=range] { width: 260px; vertical-align: middle; accent-color: #fdc62a; }
+    input[type=number], input[type=text], textarea, select { background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px 8px; font: inherit; }
+    input[type=number] { width: 90px; }
+    textarea { width: 100%; min-height: 70px; resize: vertical; }
+    input[type=checkbox] { width: 16px; height: 16px; accent-color: #fdc62a; vertical-align: -3px; }
+    .val { display: inline-block; min-width: 56px; color: #fdc62a; font-weight: 600; margin-left: 8px; }
+    .key { width: 150px; cursor: pointer; }
+    .key.rec { border-color: #fdc62a; }
+    .status { padding: 8px 12px; border-radius: 8px; background: #21262d; display: inline-block; }
+    .status.ok { color: #3fb950; } .status.bad { color: #f85149; }
+    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 7px 14px; cursor: pointer; font: inherit; }
+    button:hover { border-color: #8b949e; }
+    #saved { position: fixed; right: 20px; bottom: 20px; background: #238636; color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
+    #saved.show { opacity: 1; }
+    code { background: #21262d; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>⚡ OmniDL options</h1>
+  <p class="lead">Changes are saved at once and used by every open tab.</p>
+
+  <section>
+    <h2>Both Screens</h2>
+    <p class="help" style="margin:0 0 6px">Click a video's own fullscreen button on any site and the video spreads over all your screens. Esc puts everything back.</p>
+
+    <div class="row"><label for="enabled">Turn on</label>
+      <div><input type="checkbox" id="enabled"> <span id="helper" class="status">Checking the helper…</span> <button id="ping" type="button">Test</button></div>
+      <div class="help" id="helperHelp"></div></div>
+
+    <div class="row"><label>Spread over</label>
+      <div class="choices">
+        <label><input type="radio" name="span" value="all"> All screens</label>
+        <label><input type="radio" name="span" value="pair"> This screen and the one beside it <small>(for 3 or more screens)</small></label>
+      </div></div>
+
+    <div class="row"><label>Picture</label>
+      <div class="choices">
+        <label><input type="radio" name="mode" value="smart"> Smart <small>fills every screen; faces in the middle keep their shape, the sides stretch</small></label>
+        <label><input type="radio" name="mode" value="zoom"> Zoom <small>no stretch; top and bottom are cut</small></label>
+        <label><input type="radio" name="mode" value="stretch"> Stretch <small>whole picture, stretched evenly</small></label>
+        <label><input type="radio" name="mode" value="original"> Original <small>real shape, black sides</small></label>
+      </div></div>
+
+    <div class="row"><label for="maxCut">Smart: most to cut</label>
+      <div><input type="range" id="maxCut" min="0" max="40" step="1"><span class="val" data-for="maxCut" data-unit=" %"></span></div>
+      <div class="help">How much of the height Smart may cut (top and bottom together). Less cut = more stretch at the sides.</div></div>
+
+    <div class="row"><label for="centre">Smart: middle stretch</label>
+      <div><input type="range" id="centre" min="0" max="30" step="1"><span class="val" data-for="centre" data-unit=" %"></span></div>
+      <div class="help">How much the middle of the picture may widen. 0 = faces keep their exact shape, all the widening goes to the sides.</div></div>
+
+    <div class="row"><label for="pan">Picture position</label>
+      <div><input type="range" id="pan" min="-100" max="100" step="5"><span class="val" data-for="pan" data-unit=""></span></div>
+      <div class="help">When top and bottom are cut: show more of the top (−) or of the bottom (+), e.g. to keep burned-in subtitles.</div></div>
+
+    <div class="row"><label for="bars">Cut black bars</label>
+      <div><input type="checkbox" id="bars"> Cut black bars that are part of the video itself</div></div>
+
+    <div class="row"><label for="bezel">Bezel correction</label>
+      <div><input type="number" id="bezel" min="0" max="400" step="1"> pixels</div>
+      <div class="help">The width of the frames between two screens. The picture then continues behind the frames like a window, so straight lines stay straight. 0 = off. Works with Smart, Zoom and Stretch.</div></div>
+
+    <div class="row"><label for="subSize">Subtitles</label>
+      <div>size <input type="number" id="subSize" min="12" max="120"> px &nbsp; height <input type="number" id="subPos" min="0" max="60"> % from the bottom</div>
+      <div class="help">For subtitles the browser draws itself. Subtitles drawn by the site's player are not changed.</div></div>
+
+    <div class="row"><label for="bar">Control bar</label>
+      <div><input type="checkbox" id="bar"> Show it when the mouse moves, hide after <input type="number" id="barHide" min="1" max="30" step="0.5"> s</div></div>
+
+    <div class="row"><label>Keys</label>
+      <div>Next picture mode <input type="text" class="key" id="fitKey" readonly> &nbsp; One / all screens <input type="text" class="key" id="screenKey" readonly></div>
+      <div class="help">Click a box, then press the keys you want (for example Alt+S). Esc cancels.</div></div>
+
+    <div class="row"><label for="never">Never on these sites</label>
+      <div><textarea id="never" placeholder="one site per line, e.g. example.com"></textarea></div>
+      <div class="help">A site's own fullscreen stays on one screen there. Covers its sub-sites too.</div></div>
+  </section>
+
+  <section>
+    <h2>Video grabber</h2>
+    <div class="row"><label for="button">Download button</label>
+      <div><input type="checkbox" id="button"> Show the floating "Download Video" button when a video is found</div></div>
+    <div class="row"><label for="port">OmniDL app port</label>
+      <div><input type="number" id="port" min="1" max="65535"></div>
+      <div class="help">Only change it if you changed it in the OmniDL app. Default <code>48911</code>.</div></div>
+  </section>
+
+  <button id="reset" type="button">Reset all to defaults</button>
+</main>
+<div id="saved">Saved</div>
+<script src="options.js"></script>
+</body>
+</html>

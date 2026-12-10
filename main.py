@@ -23,8 +23,23 @@ from PyQt6.QtCore import Qt
 from ui.main_window import MainWindow
 from core.config import ensure_dirs, get_config
 
+def setup_both_screens():
+    """Register the Both Screens helper for the browser extension (in the background, never blocks or crashes the app)."""
+    import threading
+    from core.both_screens import setup
+
+    def run():
+        try:
+            setup()
+        except Exception:
+            pass
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 def main():
     ensure_dirs()
+    setup_both_screens()
     app = QApplication(sys.argv)
     app.setApplicationName("OmniDL Pro")
     app.setOrganizationName("OmniSuite")

@@ -125,6 +125,21 @@
     .btn-copy:hover {
       border-color: #8b949e;
     }
+    .bs-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background-color: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+    }
+    .bs-row label { font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .bs-row input { accent-color: #fdc62a; }
+    #bs-state { flex: 1; font-size: 11px; color: #8b949e; }
+    #bs-state.bad { color: #f85149; }
+    #bs-opts { color: #58a6ff; font-size: 12px; text-decoration: none; }
     .empty-state {
       text-align: center;
       padding: 30px 10px;
@@ -137,6 +152,12 @@
   <div class="header">
     <div class="brand">⚡ OmniDL Pro</div>
     <div id="app-status" class="status-pill offline">Checking App...</div>
+  </div>
+
+  <div class="bs-row" title="A video's own fullscreen button spreads it over all your screens">
+    <label><input type="checkbox" id="bs-on"> Both Screens</label>
+    <span id="bs-state"></span>
+    <a href="#" id="bs-opts">Options</a>
   </div>
 
   <div id="streams-container" class="stream-list">

@@ -2,9 +2,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   const statusEl = document.getElementById("app-status");
   const container = document.getElementById("streams-container");
 
+  // 0. Both Screens: on/off, helper state, options
+  const bsOn = document.getElementById("bs-on");
+  const bsState = document.getElementById("bs-state");
+  const { screens = {}, grabber = {} } = await chrome.storage.local.get({ screens: {}, grabber: {} });
+  bsOn.checked = screens.enabled !== false;
+  bsOn.addEventListener("change", () => chrome.storage.local.set({ screens: { ...screens, enabled: bsOn.checked } }));
+  document.getElementById("bs-opts").addEventListener("click", (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); });
+  chrome.runtime.sendMessage({ t: "ping" }, (r) => {
+    if (chrome.runtime.lastError || !r || !r.ok) { bsState.textContent = "helper not set up"; bsState.className = "bad"; return; }
+    bsState.textContent = r.screens > 1 ? `${r.screens} screens ready` : "only 1 screen now";
+  });
+
   // 1. Check OmniDL Pro Desktop App status via local bridge
   try {
-    const res = await fetch("http://127.0.0.1:48911/status");
+    const port = parseInt(grabber.port, 10) > 0 ? parseInt(grabber.port, 10) : 48911;
+    const res = await fetch(`http://127.0.0.1:${port}/status`);
     if (res.ok) {
       statusEl.textContent = "🟢 App Online";
       statusEl.className = "status-pill online";

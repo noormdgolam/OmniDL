@@ -3,8 +3,16 @@ let latestStream = null;
 let streamCount = 0;
 let floatingBar = null;
 
+let showButton = true;   // Options: "Show the floating Download button"
+chrome.storage.local.get({ grabber: {} }, (v) => { showButton = v.grabber.button !== false; });
+chrome.storage.onChanged.addListener((c) => {
+  if (!c.grabber) return;
+  showButton = c.grabber.newValue.button !== false;
+  if (!showButton && floatingBar) floatingBar.style.display = "none";
+});
+
 chrome.runtime.onMessage.addListener((msg) => {
-  if (msg.action === "stream_detected") {
+  if (msg.action === "stream_detected" && showButton) {
     latestStream = msg.stream;
     streamCount = msg.count || 1;
     showFloatingBar();

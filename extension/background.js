@@ -87,6 +87,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 // Messages from popup or content script
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.t) return screensMessage(msg, sender, sendResponse);
   if (msg.action === "get_streams") {
     const tabId = msg.tabId;
     sendResponse({ streams: capturedStreams[tabId] || [] });
@@ -98,9 +99,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
+async function appPort() {
+  const { grabber } = await chrome.storage.local.get({ grabber: {} });
+  const port = parseInt(grabber.port, 10);
+  return port > 0 && port < 65536 ? port : 48911;
+}
+
 async function sendStreamToApp(stream) {
   try {
-    const resp = await fetch("http://127.0.0.1:48911/download", {
+    const resp = await fetch(`http://127.0.0.1:${await appPort()}/download`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -117,4 +124,23 @@ async function sendStreamToApp(stream) {
   } catch (e) {
     throw new Error("Could not reach OmniDL Pro app. Make sure it is running.");
   }
+}
+
+// ---------- Both Screens: the site's own fullscreen button spreads the video over every screen ----------
+// The window move is done by a small Windows helper (native/BothScreens.cs) that Chrome starts on demand.
+const HOST = "com.omnidl.bothscreens";
+const quiet = () => void chrome.runtime.lastError;
+const native = msg => new Promise(done => chrome.runtime.sendNativeMessage(HOST, msg, r =>
+  done(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : r)));
+
+function screensMessage(m, sender, reply) {
+  if (m.t === "both" || m.t === "one" || m.t === "ping") {
+    chrome.storage.local.get({ screens: {} }).then(async ({ screens }) => {
+      if (m.t === "both" && screens.enabled === false) return reply({ ok: false, error: "off" });
+      reply(await native(m.t === "both" ? { cmd: "both", span: screens.span === "pair" ? "pair" : "all" } : { cmd: m.t }));
+    });
+    return true;
+  }
+  if (m.t === "options") chrome.runtime.openOptionsPage();
+  if (sender.tab && (m.t === "seek" || m.t === "end" || m.t === "key")) chrome.tabs.sendMessage(sender.tab.id, m, quiet);
 }

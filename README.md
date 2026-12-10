@@ -34,6 +34,8 @@ actually buy IDM for: a browser button that catches the video, fast segmented do
   shutdown/sleep when done.
 - **Network:** speed limit, HTTP/HTTPS/SOCKS5 proxy, auto-retry with back-off, resume.
 - **Auto-sorting** into Video / Audio / Documents / Compressed / Programs / Images.
+- **Both Screens:** a video's own fullscreen button, on any site, spreads the video over all your screens
+  (two or more monitors). [More below](#both-screens-fullscreen-over-two-screens).
 
 ## OmniDL vs the usual options
 
@@ -69,6 +71,30 @@ and keep it on your `PATH`.
 
 Downloads go to `%USERPROFILE%\Downloads\OmniDownloads` (change it in Settings).
 
+## Both Screens: fullscreen over two screens
+
+Browsers only fullscreen a video on one monitor. With the OmniDL extension, clicking a video's **own fullscreen
+button** on any site (YouTube, Vimeo, embedded players, players inside frames) spreads it over all your screens.
+**Esc** puts everything back.
+
+- **Picture modes:** *Smart* fills every screen while faces in the middle keep their shape (the sides take the
+  stretch, at most 20 % of the height is cut), *Zoom* (no stretch, top and bottom cut), *Stretch*, *Original*.
+- **Bezel correction:** give the width of the frames between your screens and the picture continues behind them,
+  so straight lines stay straight.
+- Black bars that are part of the video are cut. You can move the picture up or down, and change the size and height
+  of browser subtitles.
+- For 3 or more screens you can use all of them, or just this screen and the one beside it. There is also a list of
+  sites where fullscreen stays normal.
+- Move the mouse while it plays to get a small bar: Smart | Zoom | Stretch | Original | 1 screen | ⚙.
+  Keys: **Alt+S** next picture mode, **Alt+B** one screen / all screens (change them in Options).
+- Slides, pictures and games stay on one screen. Protected streams (Netflix and similar) get the plain stretch,
+  because the browser does not let extensions draw their picture.
+
+How it works: the extension asks a tiny Windows helper (`native/BothScreens.cs`, a few window calls and nothing else)
+to stretch the browser's fullscreen window. The OmniDL app builds and registers that helper by itself at every start,
+for Chrome, Edge, Brave and Chromium, for the current user only (no admin rights). Without the app, run
+`python -m core.both_screens` once (`--remove` undoes it). Nothing is read from or sent out of the page.
+
 ## Build the EXE yourself
 
 ```bash
@@ -84,6 +110,10 @@ python -m pytest tests -q
 ```
 
 Covers config, URL detection, a real local HTTP download checked by SHA-256, the UI, and the browser bridge.
+Both Screens: `node --test tests/fit.test.js` (picture maths, keys, site list) and `tests/test_both_screens.py`
+(helper build and replies). The real-browser test runs Chrome with the extension and the helper on an invisible
+Windows desktop, so nothing moves on your screens (needs 2 screens, Node.js and FFmpeg):
+`python tests/e2e/hidden.py out.log 240 node tests/e2e/e2e.mjs <empty folder>`.
 
 ## Contributing
 
@@ -94,8 +124,9 @@ If OmniDL saves you money, a ⭐ helps other people find it.
 
 Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [PyQt6](https://www.riverbankcomputing.com/software/pyqt/).
 Feature ideas inspired by [FireDM](https://github.com/firedm/FireDM),
-[Persepolis](https://github.com/persepolisdm/persepolis) and [PyIDM](https://github.com/pyIDM/PyIDM)
-(re-implemented, no code copied).
+[Persepolis](https://github.com/persepolisdm/persepolis) and [PyIDM](https://github.com/pyIDM/PyIDM), and for the
+Both Screens picture options by [Ultrawidify](https://github.com/tamius-han/ultrawidify) and
+[ofxBezel](https://github.com/soyoungshin/ofxBezel) (re-implemented, no code copied).
 
 ## Legal
 

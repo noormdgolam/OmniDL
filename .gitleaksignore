@@ -1,0 +1,2 @@
+# extension/manifest.json "key" is the extension's PUBLIC key (fixes its id for the native-messaging helper); not a secret.
+extension/manifest.json:generic-api-key:6

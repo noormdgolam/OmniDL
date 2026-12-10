@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "OmniDL Pro - Video Grabber",
-  "version": "1.0.0",
-  "description": "IDM-like video downloader extension for Chrome, Edge, and Brave. Captures m3u8, HLS, MP4 from any site.",
+  "name": "OmniDL - Video Grabber & Both Screens",
+  "version": "1.1.0",
+  "description": "Grab the video a page is playing and send it to OmniDL. A video's own fullscreen button spreads it over all your screens.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtt02kTUhfEkbKQGw7MTqwdkI2TDKIEifdWnB20wPLw6uRW8rRmTvk352Vhp2X8TTFX0K9G4XFYmALAFIWjZ7CyeK5pdmJs8rsLbqZ1MyZe4Y3AJRT+n2NPYZZKEXtWOAnL36E7xCOshhPj/QbUxPjcGJ9t1ww2ltk90+4nV6f3r7+Cegd622iSnYloloB1vEaSZJbEg7qDQgeqem6or3xe43tYL1EpIyoYn8xXTwPL8qm40cP/oPIUkW+GjaMd6lGYK7XJrFqWv4Aw+O3KVqnHdAcgRK/aHHexE5yWeSwa374Ic0kgNFdyhVsS7INlaWEW5o0AcEJJ593xnSSOHNLQIDAQAB",
   "permissions": [
     "webRequest",
     "activeTab",
     "storage",
-    "tabs"
+    "tabs",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -17,14 +19,23 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "OmniDL Pro Stream Grabber"
+    "default_title": "OmniDL"
   },
+  "options_page": "options.html",
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
       "js": ["content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["fit.js", "screens.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
     }
   ]
 }
