@@ -15,6 +15,7 @@ def build():
         "--hidden-import=PyQt6",
         "--hidden-import=requests",
         "--hidden-import=websockets",
+        "--add-data=assets/icon.ico;assets",                # window and tray icon
         "--add-data=native/BothScreens.cs;native",          # Both Screens helper source, built on the user's PC
         "--add-data=extension/manifest.json;extension",     # its extension id
         "main.py"

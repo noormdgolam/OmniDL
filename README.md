@@ -36,6 +36,20 @@ actually buy IDM for: a browser button that catches the video, fast segmented do
 - **Auto-sorting** into Video / Audio / Documents / Compressed / Programs / Images.
 - **Both Screens:** a video's own fullscreen button, on any site, spreads the video over all your screens
   (two or more monitors). [More below](#both-screens-fullscreen-over-two-screens).
+- **Fast, smooth window:** the list stays responsive with many downloads at once. Search, filters with counts,
+  total speed, bulk actions (pause all, resume all, retry failed, clear completed), a right-click menu on every
+  download, drag a link onto the window, and short notices instead of pop-ups for copied links.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `Ctrl+V` (outside a text field) | Download the link on the clipboard |
+| `Ctrl+N` | New download |
+| `Ctrl+L` | Jump to the link bar |
+| `Ctrl+F` | Search downloads |
+| `Ctrl+1` … `Ctrl+5` | All / Downloading / Queued & paused / Completed / Failed |
+| `Ctrl+,` | Settings |
 
 ## OmniDL vs the usual options
 

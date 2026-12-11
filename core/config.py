@@ -149,13 +149,27 @@ def load_history():
 def save_history(history_list):
     ensure_dirs()
     try:
-        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        tmp = HISTORY_FILE.with_suffix(".json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(history_list, f, indent=2)
+        os.replace(tmp, HISTORY_FILE)  # never leaves a half-written history behind
     except Exception as e:
         print(f"[History Error] Failed to save history: {e}")
 
 
+_CATEGORIES_CACHE = None
+
+
 def load_categories():
+    """Categories are read from disk once, then served from memory (called for every task)."""
+    global _CATEGORIES_CACHE
+    if _CATEGORIES_CACHE is not None:
+        return _CATEGORIES_CACHE
+    _CATEGORIES_CACHE = _read_categories()
+    return _CATEGORIES_CACHE
+
+
+def _read_categories():
     ensure_dirs()
     if not CATEGORIES_FILE.exists():
         save_categories(DEFAULT_CATEGORIES)
@@ -168,6 +182,8 @@ def load_categories():
 
 
 def save_categories(cats):
+    global _CATEGORIES_CACHE
+    _CATEGORIES_CACHE = None
     ensure_dirs()
     try:
         with open(CATEGORIES_FILE, "w", encoding="utf-8") as f:
