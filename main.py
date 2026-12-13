@@ -37,50 +37,58 @@ def setup_both_screens():
     threading.Thread(target=run, daemon=True).start()
 
 
+def resource_path(rel):
+    """Works from source and from the PyInstaller one-file EXE."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, rel)
+
+
 def main():
     ensure_dirs()
     setup_both_screens()
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
     app.setApplicationName("OmniDL Pro")
     app.setOrganizationName("OmniSuite")
-
-    # Set application style
     app.setStyle("Fusion")
+
+    icon_file = resource_path(os.path.join("assets", "icon.ico"))
+    app_icon = QIcon(icon_file) if os.path.exists(icon_file) else QIcon()
+    if not app_icon.isNull():
+        app.setWindowIcon(app_icon)
 
     window = MainWindow()
     window.show()
     window.raise_()
     window.activateWindow()
 
-    # System Tray integration
+    # System tray
     tray = QSystemTrayIcon(window)
-    # We can use a standard system icon or fallback
-    standard_icon = window.style().standardIcon(window.style().StandardPixmap.SP_ArrowDown)
-    tray.setIcon(standard_icon)
-    tray.setToolTip("⚡ OmniDL Pro - Universal Video Downloader")
+    tray.setIcon(app_icon if not app_icon.isNull()
+                 else window.style().standardIcon(window.style().StandardPixmap.SP_ArrowDown))
+    tray.setToolTip("OmniDL: idle")
+    window.tray = tray
+
+    def show_window():
+        window.showNormal()
+        window.raise_()
+        window.activateWindow()
+
+    tray.activated.connect(
+        lambda reason: show_window() if reason in (QSystemTrayIcon.ActivationReason.Trigger,
+                                                   QSystemTrayIcon.ActivationReason.DoubleClick) else None)
 
     tray_menu = QMenu()
-    act_show = QAction("Show OmniDL", window)
-    act_show.triggered.connect(window.showNormal)
-    tray_menu.addAction(act_show)
-
-    act_add = QAction("➕ Add New Download", window)
-    act_add.triggered.connect(lambda: window._open_add_dialog())
-    tray_menu.addAction(act_add)
-
-    act_folder = QAction("📁 Open Downloads Folder", window)
-    act_folder.triggered.connect(window._open_downloads_folder)
-    tray_menu.addAction(act_folder)
-
+    tray_menu.addAction("Show OmniDL", show_window)
+    tray_menu.addAction("New download", lambda: (show_window(), window._open_add_dialog(window._clipboard_url())))
+    tray_menu.addAction("Pause all", window._pause_all)
+    tray_menu.addAction("Open downloads folder", window._open_downloads_folder)
     tray_menu.addSeparator()
-
-    act_exit = QAction("Exit", window)
-    act_exit.triggered.connect(app.quit)
-    tray_menu.addAction(act_exit)
-
+    tray_menu.addAction("Exit", app.quit)
     tray.setContextMenu(tray_menu)
     tray.show()
 
+    app.aboutToQuit.connect(lambda: window.close())
     sys.exit(app.exec())
 
 if __name__ == "__main__":

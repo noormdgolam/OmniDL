@@ -186,8 +186,15 @@ class DownloadWorker(QThread):
         self.custom_title = title
         self.headers = headers or {}
         self._is_cancelled = False
-        self._last_time = time.time()
-        self._last_bytes = 0
+        self._last_emit = 0.0
+        # Live numbers the UI reads for the total speed (written by the download thread)
+        self.speed_bps = 0.0
+        self.downloaded_bytes = 0
+        self.total_bytes = 0
+
+    # yt-dlp calls the hook many times a second per fragment (16 fragments in parallel);
+    # sending every call to the UI floods its event queue and makes the window feel sticky.
+    PROGRESS_INTERVAL = 0.2
 
     def cancel(self):
         self._is_cancelled = True
@@ -212,6 +219,14 @@ class DownloadWorker(QThread):
 
             speed = d.get('speed', 0) or 0
             eta = d.get('eta', None)
+            self.speed_bps = float(speed)
+            self.downloaded_bytes = downloaded
+            self.total_bytes = total or 0
+
+            now = time.monotonic()
+            if now - self._last_emit < self.PROGRESS_INTERVAL and percent < 100.0:
+                return
+            self._last_emit = now
 
             speed_str = f"{format_bytes(speed)}/s" if speed else "Calculating..."
             eta_str = format_seconds(eta) if eta is not None else "--:--"
@@ -227,6 +242,7 @@ class DownloadWorker(QThread):
                 total_str
             )
         elif status == 'finished':
+            self.speed_bps = 0.0
             self.status_changed.emit(self.task_id, "Processing / Merging...")
 
     def _build_ydl_opts(self):
@@ -239,6 +255,7 @@ class DownloadWorker(QThread):
             'concurrent_fragment_downloads': concurrent_frags,
             'progress_hooks': [self._progress_hook],
             'quiet': True,
+            'noprogress': True,  # no console progress line: the app draws its own
             'no_warnings': True,
             'nocheckcertificate': True,
             'retries': get_config("auto_retry_count", 3),
@@ -324,7 +341,12 @@ class DownloadWorker(QThread):
             try:
                 if attempt > 0:
                     self.status_changed.emit(self.task_id, f"Retrying ({attempt}/{max_retries})...")
-                    time.sleep(retry_delay)
+                    deadline = time.monotonic() + retry_delay
+                    while time.monotonic() < deadline and not self._is_cancelled:
+                        time.sleep(0.1)  # stays responsive to pause/cancel while waiting
+                    if self._is_cancelled:
+                        self.status_changed.emit(self.task_id, "Cancelled")
+                        return
                 else:
                     self.status_changed.emit(self.task_id, "Connecting...")
 
@@ -354,6 +376,7 @@ class DownloadWorker(QThread):
                     return  # Success, exit retry loop
 
             except Exception as e:
+                self.speed_bps = 0.0
                 if self._is_cancelled:
                     self.status_changed.emit(self.task_id, "Cancelled")
                     return

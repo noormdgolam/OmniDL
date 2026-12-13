@@ -36,8 +36,8 @@ class SettingsDialog(QDialog):
         layout.setContentsMargins(20, 20, 20, 20)
 
         # Header
-        hdr = QLabel("⚙️ Settings")
-        hdr.setStyleSheet("font-size: 18px; font-weight: 700; color: #58a6ff;")
+        hdr = QLabel("Settings")
+        hdr.setObjectName("dlgTitle")
         layout.addWidget(hdr)
 
         # Tab Widget
@@ -57,7 +57,7 @@ class SettingsDialog(QDialog):
         btn_cancel.clicked.connect(self.reject)
         btn_row.addWidget(btn_cancel)
 
-        btn_save = QPushButton("💾 Save Settings")
+        btn_save = QPushButton("Save settings")
         btn_save.setProperty("class", "btn-primary")
         btn_save.clicked.connect(self._save_settings)
         btn_row.addWidget(btn_save)
