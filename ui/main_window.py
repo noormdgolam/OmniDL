@@ -506,6 +506,7 @@ class MainWindow(QMainWindow):
         self.sniff_switch.setChecked(not self.sniff_switch.isChecked())
 
     def _init_bridge_server(self):
+        self._ffmpeg_dialog_shown = False
         self.bridge = BridgeServer(parent=self)
         self.bridge.stream_captured.connect(self._on_stream_captured)
         self.bridge.start()
@@ -742,8 +743,10 @@ class MainWindow(QMainWindow):
         reason = (err or "").replace("ERROR: ", "").strip().splitlines()[0][:160] if err else "Unknown error"
         self.toasts.show(f"Couldn't download {title}\n{reason}", "error", "Retry",
                          lambda: self._start_task_worker(task_id), timeout=9000)
-        if is_ffmpeg_missing_message(err):
-            # A missing FFmpeg is fixable by the user, so say so up front
+        if is_ffmpeg_missing_message(err) and not self._ffmpeg_dialog_shown:
+            # A missing FFmpeg is fixable by the user, so say so up front. Once is enough: a playlist
+            # would otherwise open one window for every item.
+            self._ffmpeg_dialog_shown = True
             show_ffmpeg_missing_dialog(self, err)
 
     def _on_thread_ended(self):

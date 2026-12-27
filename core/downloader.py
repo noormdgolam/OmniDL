@@ -40,13 +40,16 @@ def ffmpeg_available() -> bool:
 
 
 def quality_needs_ffmpeg(quality: str) -> bool:
-    """True when a download at this quality goes through FFmpeg: MP3/FLAC extraction, and merging
-    separate video+audio streams (every video quality except 'direct', which takes one file as-is)."""
-    if quality in ("mp3", "flac"):
-        return True
-    if quality == "direct":
-        return False
-    return True
+    """True when every download at this quality goes through FFmpeg: MP3 and FLAC are always converted.
+    A video needs it only when the site sends picture and sound apart. That is known once yt-dlp has read
+    the link, so for video DownloadWorker lets yt-dlp decide (see needed_missing_ffmpeg)."""
+    return quality in ("mp3", "flac")
+
+
+def needed_missing_ffmpeg(error: str) -> bool:
+    """True when yt-dlp stopped because it needed FFmpeg and FFmpeg is not there."""
+    return not ffmpeg_available() and re.search(
+        r"ffmpeg (is not installed|not found|could not be found)", error, re.I) is not None
 
 
 def ffmpeg_feature(quality: str) -> str:
@@ -368,14 +371,16 @@ class DownloadWorker(QThread):
 
         return ydl_opts
 
+    def _fail_without_ffmpeg(self):
+        self.status_changed.emit(self.task_id, "Failed")
+        self.download_failed.emit(self.task_id, str(FFmpegMissingError(ffmpeg_feature(self.quality))))
+
     def run(self):
         # Fail fast with a clear message when the job needs FFmpeg and it isn't there: without this,
-        # yt-dlp starts the download, fails at the merge/convert step with a raw error, and the retry
+        # yt-dlp starts the download, fails at the convert step with a raw error, and the retry
         # loop burns three more attempts on a download that can never succeed.
         if quality_needs_ffmpeg(self.quality) and not ffmpeg_available():
-            err = FFmpegMissingError(ffmpeg_feature(self.quality))
-            self.status_changed.emit(self.task_id, "Failed")
-            self.download_failed.emit(self.task_id, str(err))
+            self._fail_without_ffmpeg()
             return
 
         max_retries = get_config("auto_retry_count", 3)
@@ -427,6 +432,10 @@ class DownloadWorker(QThread):
                 self.speed_bps = 0.0
                 if self._is_cancelled:
                     self.status_changed.emit(self.task_id, "Cancelled")
+                    return
+
+                if needed_missing_ffmpeg(str(e)):
+                    self._fail_without_ffmpeg()  # another try cannot help
                     return
 
                 if attempt < max_retries:

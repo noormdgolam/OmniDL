@@ -234,14 +234,16 @@ class TestOmniDownloader(unittest.TestCase):
             bridge.stop()
 
 class TestFFmpegMissing(unittest.TestCase):
-    """Issue #2: MP3/FLAC and 1080p+ merges need FFmpeg — say so clearly instead of failing raw."""
+    """Issue #2: MP3/FLAC and merging picture with sound need FFmpeg — say so clearly instead of failing raw."""
 
     def test_08_quality_needs_ffmpeg(self):
         from core.downloader import quality_needs_ffmpeg
 
-        for q in ("mp3", "flac", "1080p", "720p", "480p", "best"):
+        for q in ("mp3", "flac"):
             self.assertTrue(quality_needs_ffmpeg(q), q)
-        self.assertFalse(quality_needs_ffmpeg("direct"))
+        # a video that is one file downloads fine without FFmpeg, so these are not stopped up front
+        for q in ("best", "1080p", "720p", "480p", "direct"):
+            self.assertFalse(quality_needs_ffmpeg(q), q)
 
     def test_09_ffmpeg_missing_message_names_feature_and_link(self):
         from core.downloader import FFMPEG_DOWNLOAD_URL, FFmpegMissingError
@@ -332,6 +334,9 @@ class TestFFmpegMissing(unittest.TestCase):
                 self.assertIn("MP3 conversion", shown[0][1])
                 win._on_worker_failed("t1", "ERROR: unable to download")
                 self.assertEqual(len(shown), 1)
+                # the next items of a playlist fail the same way: one window is enough
+                win._on_worker_failed("t2", ffmpeg_missing_message("merging video and audio"))
+                self.assertEqual(len(shown), 1)
         finally:
             win.close()
 
@@ -350,6 +355,51 @@ class TestFFmpegMissing(unittest.TestCase):
         self.assertEqual(len(failed_signals), 1)
         self.assertIn("FFmpeg is required", failed_signals[0][1])
         self.assertIn("https://ffmpeg.org/download.html", failed_signals[0][1])
+
+    def _run_without_ffmpeg(self, error, quality="best"):
+        """Runs a worker whose yt-dlp fails with `error`; returns (messages, number of yt-dlp starts)."""
+        from unittest import mock
+        from core.downloader import DownloadWorker
+
+        cfg = {"auto_retry_count": 2, "auto_retry_delay": 0}
+        failed = []
+        worker = DownloadWorker("t", "https://example.com/v", quality=quality, destination="/tmp")
+        worker.download_failed.connect(lambda tid, err: failed.append(err))
+        with mock.patch("core.downloader.shutil.which", return_value=None), \
+             mock.patch("core.downloader.get_config", side_effect=lambda k, d=None: cfg.get(k, d)), \
+             mock.patch("core.downloader.yt_dlp.YoutubeDL", side_effect=RuntimeError(error)) as ydl:
+            worker.run()
+        return failed, ydl.call_count
+
+    def test_14_a_video_that_needs_merging_gets_the_clear_message_at_once(self):
+        for error in ("ERROR: You have requested merging of multiple formats but ffmpeg is not installed. Aborting",
+                      "ERROR: Postprocessing: ffprobe and ffmpeg not found. Please install or provide the path"):
+            failed, starts = self._run_without_ffmpeg(error)
+            self.assertEqual((len(failed), starts), (1, 1), error)
+            self.assertIn("FFmpeg is required for merging video and audio", failed[0])
+
+    def test_15_other_errors_keep_their_text_and_their_retries(self):
+        for error in ("ERROR: HTTP Error 404: Not Found", "ERROR: Unable to download https://example.com/ffmpeg.zip"):
+            self.assertEqual(self._run_without_ffmpeg(error), ([error], 3))
+
+    def test_16_add_dialog_stops_mp3_but_not_video(self):
+        from unittest import mock
+        from PyQt6.QtWidgets import QApplication
+        from ui.dialogs import AddDownloadDialog
+
+        app = QApplication.instance() or QApplication(sys.argv)
+        for quality, warnings, added in (("mp3", 1, 0), ("best", 0, 1)):
+            with mock.patch("ui.dialogs.ffmpeg_available", return_value=False), \
+                 mock.patch("ui.dialogs.show_ffmpeg_missing_dialog") as warn:
+                dlg = AddDownloadDialog()
+                got = []
+                dlg.download_requested.connect(got.append)
+                dlg.url_input.setText("https://example.com/v")
+                dlg.combo_quality.clear()
+                dlg.combo_quality.addItem(quality, quality)
+                dlg._start_download()
+                dlg.done(0)
+            self.assertEqual((warn.call_count, len(got)), (warnings, added), quality)
 
 
 if __name__ == "__main__":
