@@ -13,7 +13,7 @@ from core.downloader import DownloadWorker, format_bytes
 from core.clipboard_sniffer import ClipboardSniffer
 from core.bridge_server import BridgeServer
 from core.scheduler import DownloadScheduler
-from ui.dialogs import AddDownloadDialog
+from ui.dialogs import AddDownloadDialog, is_ffmpeg_missing_message, show_ffmpeg_missing_dialog
 from ui.task_widget import TaskWidget, status_kind
 from ui.settings_dialog import SettingsDialog
 from ui.styles import MODERN_DARK_THEME
@@ -742,6 +742,9 @@ class MainWindow(QMainWindow):
         reason = (err or "").replace("ERROR: ", "").strip().splitlines()[0][:160] if err else "Unknown error"
         self.toasts.show(f"Couldn't download {title}\n{reason}", "error", "Retry",
                          lambda: self._start_task_worker(task_id), timeout=9000)
+        if is_ffmpeg_missing_message(err):
+            # A missing FFmpeg is fixable by the user, so say so up front
+            show_ffmpeg_missing_dialog(self, err)
 
     def _on_thread_ended(self):
         w = self.sender()
