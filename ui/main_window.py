@@ -740,7 +740,7 @@ class MainWindow(QMainWindow):
         self._save_state()
         self._start_queued_tasks()
         title = self.tasks.get(task_id, {}).get("title", task_id)
-        reason = (err or "").replace("ERROR: ", "").strip().splitlines()[0][:160] if err else "Unknown error"
+        reason = (err or "").replace("ERROR: ", "").strip().splitlines()[0][:200] if err else "Unknown error"
         self.toasts.show(f"Couldn't download {title}\n{reason}", "error", "Retry",
                          lambda: self._start_task_worker(task_id), timeout=9000)
         if is_ffmpeg_missing_message(err) and not self._ffmpeg_dialog_shown:

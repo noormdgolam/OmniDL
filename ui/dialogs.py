@@ -13,7 +13,7 @@ from core.downloader import (
     MediaInspector, ffmpeg_available, ffmpeg_feature, ffmpeg_missing_message, quality_needs_ffmpeg
 )
 from core.config import get_config
-from ui.styles import MODERN_DARK_THEME
+from ui.styles import ACCENT_2, MODERN_DARK_THEME
 from ui.widgets import SmoothProgressBar
 from ui.task_widget import ElidedLabel
 
@@ -539,5 +539,5 @@ def show_ffmpeg_missing_dialog(parent, message: str) -> None:
     QMessageBox.information(
         parent,
         "FFmpeg is missing",
-        f"{message}<br><br><a href=\"{FFMPEG_DOWNLOAD_URL}\">Download FFmpeg</a>",
+        f"{message}<br><br><a style=\"color: {ACCENT_2}\" href=\"{FFMPEG_DOWNLOAD_URL}\">Download FFmpeg</a>",
     )
