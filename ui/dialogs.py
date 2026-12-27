@@ -9,7 +9,9 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal, QThread, QTimer, QRectF
 from PyQt6.QtGui import QPixmap, QPainter, QPainterPath
 
-from core.downloader import MediaInspector
+from core.downloader import (
+    MediaInspector, ffmpeg_available, ffmpeg_feature, ffmpeg_missing_message, quality_needs_ffmpeg
+)
 from core.config import get_config
 from ui.styles import MODERN_DARK_THEME
 from ui.widgets import SmoothProgressBar
@@ -488,6 +490,11 @@ class AddDownloadDialog(QDialog):
 
         quality = self.combo_quality.currentData() or "best"
         dest = self.dest_input.text().strip() or get_config("download_dir")
+
+        # Tell the user now, while another quality can still be chosen, not after the download was added
+        if quality_needs_ffmpeg(quality) and not ffmpeg_available():
+            show_ffmpeg_missing_dialog(self, ffmpeg_missing_message(ffmpeg_feature(quality)))
+            return
 
         if self.media_info and self.media_info.get("is_playlist"):
             selected = [cb.property("entry_data") for cb in self.playlist_checkboxes if cb.isChecked()]

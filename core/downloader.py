@@ -49,6 +49,11 @@ def quality_needs_ffmpeg(quality: str) -> bool:
     return True
 
 
+def ffmpeg_feature(quality: str) -> str:
+    """What FFmpeg does for a download at this quality, in words for the user."""
+    return {"mp3": "MP3 conversion", "flac": "FLAC conversion"}.get(quality, "merging video and audio")
+
+
 def ffmpeg_missing_message(feature: str) -> str:
     return (
         f"FFmpeg is required for {feature}, but it isn't installed or isn't on your PATH. "
@@ -368,10 +373,7 @@ class DownloadWorker(QThread):
         # yt-dlp starts the download, fails at the merge/convert step with a raw error, and the retry
         # loop burns three more attempts on a download that can never succeed.
         if quality_needs_ffmpeg(self.quality) and not ffmpeg_available():
-            feature = {"mp3": "MP3 conversion", "flac": "FLAC conversion"}.get(
-                self.quality, "merging video and audio"
-            )
-            err = FFmpegMissingError(feature)
+            err = FFmpegMissingError(ffmpeg_feature(self.quality))
             self.status_changed.emit(self.task_id, "Failed")
             self.download_failed.emit(self.task_id, str(err))
             return

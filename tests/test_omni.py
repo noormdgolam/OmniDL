@@ -335,6 +335,22 @@ class TestFFmpegMissing(unittest.TestCase):
         finally:
             win.close()
 
+    def test_13_mp3_without_ffmpeg_fails_with_a_clear_message(self):
+        """DownloadWorker emits clear error when FFmpeg is required but missing."""
+        import unittest.mock as mock
+        from core.downloader import DownloadWorker
+
+        failed_signals = []
+        downloader = DownloadWorker("test_task", "https://example.com/audio", quality="mp3", destination="/tmp")
+        downloader.download_failed.connect(lambda task_id, msg: failed_signals.append((task_id, msg)))
+
+        with mock.patch("shutil.which", return_value=None):
+            downloader.run()
+
+        self.assertEqual(len(failed_signals), 1)
+        self.assertIn("FFmpeg is required", failed_signals[0][1])
+        self.assertIn("https://ffmpeg.org/download.html", failed_signals[0][1])
+
 
 if __name__ == "__main__":
     unittest.main()
